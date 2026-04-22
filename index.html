@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Qurban Pusat 2 - Sistem Terpadu</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+   <style>
+    :root { --green: #1b4332; --mid: #2d6a4f; }
+    
+    /* 1. Perbaikan Box Model agar padding tidak memakan lebar */
+    * { box-sizing: border-box; }
+
+    body { 
+        background: #f8f9fa; 
+        font-family: sans-serif; 
+        margin: 0; 
+        overflow-x: hidden; /* Mencegah scroll horizontal pada body */
+    }
+
+    .sidebar { 
+        width: 260px; 
+        background: white; 
+        height: 100vh; 
+        position: fixed; 
+        border-right: 1px solid #ddd; 
+        z-index: 100; 
+    }
+
+    .sidebar .nav-link { color: #333; padding: 12px 20px; cursor: pointer; font-weight: 500; }
+    .sidebar .nav-link.active { background: var(--mid); color: white !important; }
+
+    /* 2. Perbaikan Main Content agar fleksibel dan tidak terpotong */
+    .main-content { 
+        margin-left: 260px; 
+        padding: 30px; 
+        min-height: 100vh;
+        background: #f8f9fa;
+        display: block;
+        position: relative;
+    }
+
+    /* 3. Pastikan konten page mengisi ruang yang tersedia tanpa overflow */
+    .content-page { 
+        width: 100%;
+        max-width: 100%; /* Kunci agar tidak melebar keluar */
+    }
+
+    .card-custom { 
+        background: white; 
+        border-radius: 12px; 
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
+        padding: 25px; 
+        margin-bottom: 20px; 
+    }
+
+ .hidden {
+    display: none !important;
+}
+
+#login-page { 
+    position: fixed; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    z-index: 2000; 
+    background: #1b4332; /* Warna hijau background */
+    
+    /* TIGA BARIS INI KUNCINYA UNTUK KE TENGAH */
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+}    
+    .sec-title { 
+        font-size: 0.75rem; 
+        font-weight: bold; 
+        color: var(--mid); 
+        text-transform: uppercase; 
+        border-bottom: 1px solid #eee; 
+        padding-bottom: 5px; 
+        margin: 20px 0 10px 0; 
+    }
+
+    /* 4. Tambahan khusus untuk Tabel agar bisa di-scroll jika layar sangat kecil */
+    .table-responsive {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Sidebar Default */
+.sidebar {
+    width: 260px;
+    transition: all 0.3s ease;
+    left: 0;
+}
+
+/* Sidebar saat disembunyikan */
+.sidebar.collapsed {
+    transform: translateX(-260px);
+}
+
+/* Konten Utama Default */
+.main-content {
+    margin-left: 260px;
+    transition: all 0.3s ease;
+}
+
+/* Konten Utama saat sidebar sembunyi */
+.main-content.expanded {
+    margin-left: 0 !important;
+    width: 100% !important;
+}
+
+/* Tombol Toggle */
+#toggle-sidebar {
+    position: fixed;
+    top: 15px;
+    left: 270px; /* Di samping sidebar */
+    z-index: 1100;
+    transition: all 0.3s ease;
+}
+
+#toggle-sidebar.collapsed {
+    left: 15px; /* Pindah ke pojok kiri */
+}
+#tabel-monitoring-besek td {
+    border: 1px solid #dee2e6;
+    padding: 10px;
+}
+
+.table-light th {
+    background-color: #f8f9fa !important;
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.min.js"></script>
+</head>
+<body>
+
+<div id="login-page" class="hidden"> 
+    <div class="card p-4 shadow-lg border-0" style="width: 350px; border-radius: 15px;">
+        <div class="text-center mb-4">
+            <h4 class="fw-bold text-success">LOGIN PANITIA</h4>
+            <p class="text-muted small">Hanya untuk akses Menu Input</p>
+        </div>
+        <input type="text" id="user" class="form-control mb-2" placeholder="Username">
+        <input type="password" id="pass" class="form-control mb-3" placeholder="Password">
+        <div class="d-flex gap-2">
+            <button class="btn btn-secondary w-50" onclick="tutupLogin()">BATAL</button>
+            <button class="btn btn-success w-50" onclick="handleLogin()">MASUK</button>
+        </div>
+    </div>
+</div>
+<button id="toggle-sidebar" class="btn btn-success shadow" onclick="toggleSidebar()">
+    <i id="toggle-icon" class="bi bi-chevron-left"></i>
+</button>
+<div id="main-app">
+        <div class="sidebar" id="sidebar">
+        <div class="p-4 text-center border-bottom mb-2">
+            <h5 class="fw-bold text-success mb-0">QURBAN PUSAT</h5>
+            <small id="user-role-label" class="text-muted">MODE PANTAU</small>
+        </div>
+       <nav id="sidebar-nav" class="nav flex-column">
+    <a class="nav-link active" onclick="showPage('dashboard', this)"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+    
+    <a class="nav-link" onclick="showPage('lap-cabang', this)"><i class="bi bi-journal-text me-2"></i> Laporan Input Cabang</a>
+    
+    <a class="nav-link" onclick="showPage('stok', this)"><i class="bi bi-calendar-check me-2"></i> Laporan Stok</a>
+    
+    <div id="menu-input-group">
+        <a class="nav-link" onclick="showPage('cabang', this)"><i class="bi bi-building me-2"></i> Input Cabang</a>
+        <a class="nav-link" onclick="showPage('penerimaan', this)"><i class="bi bi-truck me-2"></i> Penerimaan</a>
+        <a class="nav-link" onclick="showPage('sembelih', this)"><i class="bi bi-scissors me-2"></i> Penyembelihan</a>
+        <a class="nav-link" onclick="showPage('produksi', this)"><i class="bi bi-box-seam me-2"></i> Produksi</a>
+        <a class="nav-link" onclick="showPage('distribusi', this)"><i class="bi bi-send me-2"></i> Distribusi</a>
+        <a class="nav-link" onclick="showPage('laporan', this)"><i class="bi bi-file-text me-2"></i> Laporan</a>
+    </div>
+</nav>
+
+            <hr class="mx-3">
+            <div id="auth-btn-area" class="px-3">
+                <button id="btn-login-trigger" class="btn btn-success btn-sm w-100" onclick="bukaLogin()">
+                    <i class="bi bi-lock-fill me-2"></i>LOGIN PANITIA
+                </button>
+                <button id="btn-logout-trigger" class="btn btn-outline-danger btn-sm w-100 hidden" onclick="logout()">
+                    <i class="bi bi-box-arrow-left me-2"></i>LOGOUT
+                </button>
+            </div>
+        </nav>
+    </div>
+<div class="main-content" id="main-content">
+    <div id="page-dashboard" class="content-page">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="fw-bold mb-0">Dashboard Monitoring</h3>
+    <button class="btn btn-outline-dark shadow-sm" onclick="exportKeExcel()">
+        <i class="bi bi-file-earmark-excel-fill text-success me-2"></i>Export Seluruh Data (.xlsx)
+    </button>
+</div>
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="card-custom border-start border-primary border-5 h-100">
+                <h6 class="fw-bold text-primary mb-3">1. Total Rencana Kirim dari Cabang</h6>
+                <div class="row text-center mt-4">
+                    <div class="col-6">
+                        <h6>Total Sapi</h6>
+                        <h2 id="d-rs-sapi" class="text-primary fw-bold">0</h2>
+                    </div>
+                    <div class="col-6">
+                        <h6>Total Kambing</h6>
+                        <h2 id="d-rs-kambing" class="text-primary fw-bold">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card-custom border-start border-success border-5 h-100">
+                <h6 class="fw-bold text-success mb-3">2. Realisasi Diterima di Pusat 2</h6>
+                <div class="row text-center mt-4">
+                    <div class="col-6">
+                        <h6>Sapi</h6>
+                        <h2 id="d-ts-sapi" class="text-success fw-bold">0</h2>
+                    </div>
+                    <div class="col-6">
+                        <h6>Kambing</h6>
+                        <h2 id="d-ts-kambing" class="text-success fw-bold">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card-custom border-start border-danger border-5">
+                <h6 class="fw-bold text-danger">3. Telah Tersembelih</h6>
+                <div class="row text-center mt-3">
+                    <div class="col-6"><h6>Sapi</h6><h2 id="d-ss-sapi" class="text-danger fw-bold">0</h2></div>
+                    <div class="col-6"><h6>Kambing</h6><h2 id="d-ss-kambing" class="text-danger fw-bold">0</h2></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card-custom border-start border-warning border-5">
+                <h6 class="fw-bold text-warning">4. Produksi Besek (4 Kode)</h6>
+                <div class="row text-center mt-3">
+                    <div class="col-3"><small>OK</small><h4 id="d-pr-ok" class="fw-bold">0</h4></div>
+                    <div class="col-3"><small>OS</small><h4 id="d-pr-os" class="fw-bold">0</h4></div>
+                    <div class="col-3"><small>TK</small><h4 id="d-pr-tk" class="fw-bold">0</h4></div>
+                    <div class="col-3"><small>TS</small><h4 id="d-pr-ts" class="fw-bold">0</h4></div>
+                </div>
+            </div>
+        </div>
+            <div class="col-md-12">
+            <div class="card-custom border-start border-dark border-5 bg-light">
+                <h6 class="fw-bold text-dark mb-3"><i class="bi bi-info-circle me-2"></i>5. Sisa Stok Hewan Hidup (Kandang)</h6>
+                <div class="row text-center mt-3">
+                    <div class="col-6 border-end">
+                        <small class="text-muted">Sisa Sapi</small>
+                        <h2 id="d-sisa-sapi" class="text-danger fw-bold">0</h2>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Sisa Kambing</small>
+                        <h2 id="d-sisa-kambing" class="text-primary fw-bold">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+    <div id="page-cabang" class="content-page hidden">
+        <div class="card-custom">
+            <h4 class="fw-bold">2. Permintaan Cabang</h4>
+            <div class="row g-3">
+                <div class="col-md-6">Cabang <select id="cb-nama" class="form-select"></select></div>
+                <div class="col-md-6">PJ <input type="text" id="cb-pj" class="form-control"></div>
+                <div class="col-md-6">Sapi <input type="number" id="cb-sapi" class="form-control" value="0"></div>
+                <div class="col-md-6">Kambing <input type="number" id="cb-kambing" class="form-control" value="0"></div>
+                <div class="sec-title">Besek</div>
+                <div class="col-md-3">OK <input type="number" id="cb-ok" class="form-control" value="0"></div>
+                <div class="col-md-3">OS <input type="number" id="cb-os" class="form-control" value="0"></div>
+                <div class="col-md-3">TK <input type="number" id="cb-tk" class="form-control" value="0"></div>
+                <div class="col-md-3">TS <input type="number" id="cb-ts" class="form-control" value="0"></div>
+                <div class="sec-title">Bagian Hewan (Sapi)</div>
+                <div class="col-md-4">Kepala S <input type="number" id="cb-kps" class="form-control" value="0"></div>
+                <div class="col-md-4">Kulit S <input type="number" id="cb-ks" class="form-control" value="0"></div>
+                <div class="col-md-4">Kaki S <input type="number" id="cb-kis" class="form-control" value="0"></div>
+                <div class="sec-title">Bagian Hewan (Kambing)</div>
+                <div class="col-md-4">Kepala K <input type="number" id="cb-kpk" class="form-control" value="0"></div>
+                <div class="col-md-4">Kulit K <input type="number" id="cb-kk" class="form-control" value="0"></div>
+                <div class="col-md-4">Kaki K <input type="number" id="cb-kik" class="form-control" value="0"></div>
+                <button class="btn btn-dark mt-4 w-100 fw-bold" onclick="simpan('cabang')">SIMPAN PERMINTAAN</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-penerimaan" class="content-page hidden">
+        <div class="card-custom border-top border-success border-5">
+            <h4 class="fw-bold">3. Penerimaan Hewan</h4>
+            <div class="row g-3">
+                <div class="col-md-6">Asal <select id="pn-cabang" class="form-select"></select></div>
+                <div class="col-md-6">Hewan <select id="pn-hewan" class="form-select"><option value="sapi">Sapi</option><option value="kambing">Kambing</option></select></div>
+                <div class="col-md-4">Kirim <input type="number" id="pn-kirim" class="form-control" oninput="hitungNet()"></div>
+                <div class="col-md-4">Tolak <input type="number" id="pn-tolak" class="form-control" oninput="hitungNet()"></div>
+                <div class="col-md-4">Terima <input type="number" id="pn-terima" class="form-control bg-light" readonly></div>
+                <button class="btn btn-success mt-4 w-100 fw-bold" onclick="simpan('penerimaan')">SIMPAN PENERIMAAN</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-sembelih" class="content-page hidden">
+        <div class="card-custom border-top border-danger border-5">
+            <h4 class="fw-bold">4. Penyembelihan</h4>
+            <div class="row g-3">
+                <div class="col-md-6">Hewan <select id="sm-hewan" class="form-select"><option value="sapi">Sapi</option><option value="kambing">Kambing</option></select></div>
+                <div class="col-md-6">Jumlah <input type="number" id="sm-jumlah" class="form-control" value="0"></div>
+                <button class="btn btn-danger mt-4 w-100 fw-bold" onclick="simpan('sembelih')">UPDATE SEMBELIH</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-produksi" class="content-page hidden">
+        <div class="card-custom border-top border-warning border-5">
+            <h4 class="fw-bold">5. Produksi Besek</h4>
+            <div class="row g-3">
+                <div class="col-md-3">OK <input type="number" id="pr-ok" class="form-control" value="0"></div>
+                <div class="col-md-3">OS <input type="number" id="pr-os" class="form-control" value="0"></div>
+                <div class="col-md-3">TK <input type="number" id="pr-tk" class="form-control" value="0"></div>
+                <div class="col-md-3">TS <input type="number" id="pr-ts" class="form-control" value="0"></div>
+                <button class="btn btn-warning mt-4 w-100 fw-bold" onclick="simpan('produksi')">UPDATE STOK PUSAT</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-distribusi" class="content-page hidden">
+    <div class="card-custom border-top border-info border-5">
+        <h4 class="fw-bold text-info">6. Distribusi & Surat Jalan</h4>
+        <div class="row g-3 mt-2">
+            <div class="col-md-6">Tujuan <select id="ds-cabang" class="form-select"></select></div>
+            <div class="col-md-6">Penerima <input type="text" id="ds-penerima" class="form-control" placeholder="Nama penerima di cabang"></div>
+            
+            <div class="sec-title">Distribusi Besek</div>
+            <div class="col-md-3">OK <input type="number" id="ds-ok" class="form-control" value="0"></div>
+            <div class="col-md-3">OS <input type="number" id="ds-os" class="form-control" value="0"></div>
+            <div class="col-md-3">TK <input type="number" id="ds-tk" class="form-control" value="0"></div>
+            <div class="col-md-3">TS <input type="number" id="ds-ts" class="form-control" value="0"></div>
+
+            <div class="sec-title">Distribusi Bagian Sapi</div>
+            <div class="col-md-4">Kulit S <input type="number" id="ds-ks" class="form-control" value="0"></div>
+            <div class="col-md-4">Kepala S <input type="number" id="ds-kps" class="form-control" value="0"></div>
+            <div class="col-md-4">Kaki S <input type="number" id="ds-kis" class="form-control" value="0"></div>
+
+            <div class="sec-title">Distribusi Bagian Kambing</div>
+            <div class="col-md-4">Kulit K <input type="number" id="ds-kk" class="form-control" value="0"></div>
+            <div class="col-md-4">Kepala K <input type="number" id="ds-kpk" class="form-control" value="0"></div>
+            <div class="col-md-4">Kaki K <input type="number" id="ds-kik" class="form-control" value="0"></div>
+
+            <button class="btn btn-info mt-4 w-100 fw-bold text-white" onclick="simpan('distribusi')">SIMPAN & CETAK SURAT JALAN</button>
+        </div>
+    </div>
+</div>
+
+    <div id="page-laporan" class="content-page hidden">
+    <div class="card shadow-lg border-0" style="border-radius: 15px;">
+        <div class="card-body p-4">
+            <h4 class="text-center fw-bold mb-4">7. Laporan Monitoring Besek (Minta vs Kirim)</h4>
+            
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle">
+                    <thead class="table-dark text-center">
+                        <tr>
+                            <th rowspan="2" class="align-middle" style="width: 200px;">Cabang</th>
+                            <th colspan="4">Minta (M2)</th>
+                            <th colspan="4">Kirim (M6)</th>
+                        </tr>
+                        <tr class="table-light text-dark">
+                            <th style="width: 80px;">OK</th>
+                            <th style="width: 80px;">OS</th>
+                            <th style="width: 80px;">TK</th>
+                            <th style="width: 80px;">TS</th>
+                            <th style="width: 80px;">OK</th>
+                            <th style="width: 80px;">OS</th>
+                            <th style="width: 80px;">TK</th>
+                            <th style="width: 80px;">TS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-monitoring-besek">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+    <div id="page-stok" class="content-page hidden">
+    <div class="p-3">
+        <h4 class="fw-bold mb-4 text-success border-bottom pb-2">8. Laporan Stok & Penerimaan Harian</h4>
+        
+        <div class="row g-3 mb-5">
+            <div class="col-md-6">
+            <div class="card shadow-sm border-0 bg-danger text-white p-4 text-center">
+                    <h6 class="text-uppercase fw-bold mb-1" style="opacity: 0.8;">Sisa Sapi (Hidup)</h6>
+                    <h1 id="sisa-sapi" class="display-4 fw-bold mb-0">0</h1>
+                    <p id="detail-sapi" class="mb-0 small" style="opacity: 0.9;">Masuk: 0 | Sembelih: 0</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0 bg-primary text-white p-4 text-center">
+                    <h6 class="text-uppercase fw-bold mb-1" style="opacity: 0.8;">Sisa Kambing (Hidup)</h6>
+                    <h1 id="sisa-kambing" class="display-4 fw-bold mb-0">0</h1>
+                    <p id="detail-kambing" class="mb-0 small" style="opacity: 0.9;">Masuk: 0 | Sembelih: 0</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 p-4">
+            <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-calendar-check me-2"></i>Rekapan Penerimaan Per Tanggal</h5>
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle w-100">
+                    <thead class="table-dark text-center">
+                        <tr>
+                            <th style="width: 30%;">Tanggal</th>
+                            <th>Total Sapi Masuk</th>
+                            <th>Total Kambing Masuk</th>
+                        </tr>
+                    </thead>
+                    <tbody id="body-rekapan-harian" class="text-center">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>    
+    </div>
+   <div id="page-lap-cabang" class="content-page hidden">
+    <div class="card shadow-lg border-0" style="border-radius: 15px;">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4 class="fw-bold mb-0 text-success">9. Laporan Konsolidasi Cabang (Hewan & Besek)</h4>
+                <button class="btn btn-success btn-sm" onclick="renderLaporanCabang()">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh Data
+                </button>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle text-center">
+                    <thead class="table-dark">
+                        <tr>
+                            <th rowspan="2" class="align-middle">Nama Cabang</th>
+                            <th colspan="2" class="bg-primary">Rencana Hewan</th>
+                            <th colspan="4" class="bg-warning text-dark">Permintaan Besek (M2)</th>
+                            <th colspan="4" class="bg-info text-dark">Distribusi Besek (M6)</th>
+                        </tr>
+                        <tr class="table-light text-dark small">
+                            <th>Sapi</th>
+                            <th>Kambing</th>
+                            <th>OK</th>
+                            <th>OS</th>
+                            <th>TK</th>
+                            <th>TS</th>
+                            <th>OK</th>
+                            <th>OS</th>
+                            <th>TK</th>
+                            <th>TS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-konsolidasi-cabang">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+       
+    // --- KONFIGURASI & STATE ---
+const cabs = ["Colomadu 1","Colomadu 2","Gondangrejo 1","Gondangrejo 2","Gondangrejo 3","Gondangrejo 4","Gondangrejo 5","Gondangrejo 6","Gondangrejo 7","Jaten 1","Jaten 2","Jaten 3","Jaten 4","Jaten 5","Jaten 6","Jatipuro","Jatiyoso","Jenawi 1","Jenawi 2","Jumantono 1","Jumantono 2","Jumantono 3","Jumantono 4","Jumantono 5","Jumantono 6","Jumantono 7","Jumapolo 1","Jumapolo 2","Karanganyar 1","Karanganyar 2","Karanganyar 3","Karanganyar 4","Karanganyar 5","Karanganyar 6","Karangpandan 1","Karangpandan 2","Kebakkramat 1","Kebakkramat 2","Kebakkramat 3","Kebakkramat 4","Kerjo 1","Kerjo 2","Kerjo 3","Kerjo 4","Matesih 1","Matesih 2","Matesih 3","Matesih 4","Mojogedang 1","Mojogedang 2","Mojogedang 3","Mojogedang 4","Mojogedang 5","Mojogedang 6","Mojogedang 7","Mojogedang 8","Mojogedang 9","Mojogedang 10","Ngargoyoso 1","Ngargoyoso 2","Ngargoyoso 3","Ngargoyoso 4","Tasikmadu 1","Tasikmadu 2","Tasikmadu 3","Tawangmangu 1","Tawangmangu 2"];
+
+let currentRole = "guest"; 
+let idleTimer;
+const LIMA_MENIT = 5 * 60 * 1000;
+
+// --- 1. INISIALISASI & NAVIGASI ---
+window.onload = () => {
+    // Cek Sesi Login
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    const savedRole = localStorage.getItem('userRole');
+
+    if (isLoggedIn && savedRole) {
+        currentRole = savedRole;
+        resetIdleTimer();
+    } else {
+        currentRole = 'guest';
+    }
+
+    // Isi Dropdown Cabang
+    ['cb-nama', 'pn-cabang', 'ds-cabang'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el) {
+            el.innerHTML = '<option value="">-- Pilih Cabang --</option>';
+            cabs.forEach(c => el.add(new Option(c, c)));
+        }
+    });
+
+    applyPermissions();
+    showPage('dashboard');
+    
+    // Sensor Aktivitas
+    document.onmousemove = resetIdleTimer;
+    document.onkeydown = resetIdleTimer;
+};
+
+// Fungsi untuk mengambil dan menampilkan data ke tabel Menu 9
+async function renderLaporanCabang() {
+    try {
+        const res = await fetch('/api/data');
+        const db = await res.json();
+        
+        const tbody = document.getElementById('tabel-laporan-cabang');
+        let html = "";
+        let totalSapi = 0;
+        let totalKambing = 0;
+
+        if (db.cabang.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center p-4 text-muted">Belum ada data cabang yang diinput.</td></tr>';
+            return;
+        }
+
+        db.cabang.forEach((c, index) => {
+            const s = Number(c.sapi || 0);
+            const k = Number(c.kambing || 0);
+            totalSapi += s;
+            totalKambing += k;
+
+            html += `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td class="fw-bold text-uppercase">${c.nama}</td>
+                    <td class="text-center">${s} Ekor</td>
+                    <td class="text-center">${k} Ekor</td>
+                    <td class="text-end"><span class="badge bg-success-subtle text-success border border-success-subtle">Tersimpan</span></td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = html;
+        document.getElementById('total-laporan-sapi').innerText = totalSapi;
+        document.getElementById('total-laporan-kambing').innerText = totalKambing;
+
+    } catch (err) {
+        console.error("Gagal memuat laporan cabang:", err);
+    }
+}
+
+// Update fungsi navigasi agar memanggil render saat menu 9 diklik
+function showPage(id, nav) {
+    document.querySelectorAll('.content-page').forEach(p => p.classList.add('hidden'));
+    const target = document.getElementById('page-' + id);
+    if(target) target.classList.remove('hidden');
+
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    if(nav) nav.classList.add('active');
+
+    // JIKA MENU 9 DIKLIK
+    if (id === 'lap-cabang') {
+        renderLaporanCabang();
+    }
+
+    // Fungsi refresh lainnya
+    if (id === 'stok') renderStok();
+    updateDash();
+
+        if (id === 'laporan') {
+        renderLaporanRekapBesek();
+    }
+}
+
+function applyPermissions() {
+    const allLinks = document.querySelectorAll('.nav-link');
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+
+    const rules = {
+        'guest': ['dashboard', 'stok'],
+        'admin': ['dashboard', 'cabang', 'penerimaan', 'sembelih', 'produksi', 'distribusi', 'laporan', 'stok','lap-cabang'],
+        'penerimaan': ['dashboard', 'penerimaan', 'stok', 'laporan'],
+        'sembelih': ['dashboard', 'sembelih', 'stok'],
+        'produksi': ['dashboard', 'produksi', 'distribusi', 'laporan', 'stok']
+    };
+
+    const allowed = rules[currentRole] || rules['guest'];
+
+    allLinks.forEach(link => {
+        const onclickAttr = link.getAttribute('onclick') || "";
+        if (onclickAttr.includes('logout')) return;
+        
+        const pageId = onclickAttr.split("'")[1];
+        if (allowed.includes(pageId)) {
+            link.classList.remove('hidden');
+        } else {
+            link.classList.add('hidden');
+        }
+        const rules = {
+    'guest': ['dashboard', 'stok', 'lap-cabang'], // Tamu juga bisa lihat laporan ini
+    'admin': ['dashboard', 'cabang', 'penerimaan', 'sembelih', 'produksi', 'distribusi', 'laporan', 'stok', 'lap-cabang'],
+    // Tambahkan 'lap-cabang' ke role lain jika perlu
+};
+    });
+
+    // Update Label UI
+    const label = document.getElementById('user-role-label');
+    if(label) label.innerText = isLoggedIn ? "ROLE: " + currentRole.toUpperCase() : "MODE: PANTAU";
+    
+    const btnLogin = document.getElementById('btn-login-trigger');
+    const btnLogout = document.getElementById('btn-logout-trigger');
+    if(btnLogin) btnLogin.classList.toggle('hidden', isLoggedIn);
+    if(btnLogout) btnLogout.classList.toggle('hidden', !isLoggedIn);
+}
+
+// --- 2. LOGIKA AUTHENTICATION ---
+function bukaLogin() { document.getElementById('login-page').classList.remove('hidden'); }
+function tutupLogin() { document.getElementById('login-page').classList.add('hidden'); }
+
+async function handleLogin() {
+    const u = document.getElementById('user').value;
+    const p = document.getElementById('pass').value;
+    try {
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: u, password: p })
+        });
+        const data = await res.json();
+        if (data.success) {
+            currentRole = data.role;
+            localStorage.setItem('userRole', data.role);
+            localStorage.setItem('isLoggedIn', 'true');
+            tutupLogin();
+            applyPermissions();
+            resetIdleTimer();
+            alert("Berhasil Login sebagai " + currentRole);
+            showPage('dashboard');
+        } else { alert(data.message); }
+    } catch (e) { alert("Server Error: Pastikan backend berjalan."); }
+}
+
+function logout() {
+    localStorage.removeItem('userRole');
+    localStorage.removeItem('isLoggedIn');
+    location.reload();
+}
+
+function resetIdleTimer() {
+    if (localStorage.getItem('isLoggedIn') !== 'true') return;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+        alert("Sesi berakhir karena tidak ada aktivitas.");
+        logout();
+    }, LIMA_MENIT);
+}
+
+// --- 3. LOGIKA DATA & DASHBOARD ---
+async function updateDash() {
+    try {
+        const res = await fetch('/api/data'); 
+        const db = await res.json();
+        
+        // Rencana Sapi/Kambing (Kumulatif)
+        const totalRS = db.cabang.reduce((a, b) => a + Number(b.sapi || 0), 0);
+        const totalRK = db.cabang.reduce((a, b) => a + Number(b.kambing || 0), 0);
+        
+        const setVal = (id, val) => { if(document.getElementById(id)) document.getElementById(id).innerText = val; };
+
+        setVal('d-rs-sapi', totalRS);
+        setVal('d-rs-kambing', totalRK);
+
+        // Realisasi & Sisa
+        const terSapi = db.penerimaan.filter(p => p.hewan === 'sapi').reduce((a,b) => a + Number(b.terima), 0);
+        const terKambing = db.penerimaan.filter(p => p.hewan === 'kambing').reduce((a,b) => a + Number(b.terima), 0);
+        const semSapi = db.sembelih.sapi || 0;
+        const semKambing = db.sembelih.kambing || 0;
+
+        setVal('d-ts-sapi', terSapi);
+        setVal('d-ts-kambing', terKambing);
+        setVal('d-ss-sapi', semSapi);
+        setVal('d-ss-kambing', semKambing);
+        setVal('d-sisa-sapi', terSapi - semSapi);
+        setVal('d-sisa-kambing', terKambing - semKambing);
+
+        // Produksi
+        setVal('d-pr-ok', db.produksi.ok || 0);
+        setVal('d-pr-os', db.produksi.os || 0);
+        setVal('d-pr-tk', db.produksi.tk || 0);
+        setVal('d-pr-ts', db.produksi.ts || 0);
+
+    } catch (err) { console.error("Gagal update dashboard"); }
+}
+
+function hitungNet() {
+    const k = parseInt(document.getElementById('pn-kirim').value) || 0;
+    const t = parseInt(document.getElementById('pn-tolak').value) || 0;
+    const target = document.getElementById('pn-terima');
+    if(target) target.value = k - t;
+}
+
+// --- 4. FUNGSI SIMPAN & VALIDASI ---
+async function simpan(menu) {
+    try {
+        const resDb = await fetch('/api/data'); 
+        const db = await resDb.json();
+        let payload = {};
+
+        if (menu === 'cabang') {
+            payload = { 
+                nama: document.getElementById('cb-nama').value, pj: document.getElementById('cb-pj').value, 
+                sapi: document.getElementById('cb-sapi').value, kambing: document.getElementById('cb-kambing').value,
+                ok: document.getElementById('cb-ok').value, os: document.getElementById('cb-os').value, 
+                tk: document.getElementById('cb-tk').value, ts: document.getElementById('cb-ts').value,
+                kps: document.getElementById('cb-kps').value, ks: document.getElementById('cb-ks').value, 
+                kis: document.getElementById('cb-kis').value, kpk: document.getElementById('cb-kpk').value, 
+                kk: document.getElementById('cb-kk').value, kik: document.getElementById('cb-kik').value
+            };
+            if (!payload.nama) return alert("Pilih nama cabang!");
+        } 
+        else if (menu === 'penerimaan') {
+            payload = { 
+                cabang: document.getElementById('pn-cabang').value, hewan: document.getElementById('pn-hewan').value, 
+                terima: document.getElementById('pn-terima').value, tgl: new Date().toLocaleDateString('id-ID')
+            };
+            if (!payload.cabang || payload.terima <= 0) return alert("Isi data dengan benar!");
+        }
+        else if (menu === 'sembelih') {
+            const jenis = document.getElementById('sm-hewan').value;
+            const jml = parseInt(document.getElementById('sm-jumlah').value) || 0;
+            const totalTerima = db.penerimaan.filter(p => p.hewan === jenis).reduce((a,b) => a + Number(b.terima), 0);
+            const sudahSembelih = db.sembelih[jenis] || 0;
+            
+            if (jml <= 0) return alert("Masukkan jumlah sembelih!");
+            if ((sudahSembelih + jml) > totalTerima) return alert(`Stok tidak cukup! Sisa: ${totalTerima - sudahSembelih}`);
+            payload = { jenis, jumlah: jml };
+        } 
+        else if (menu === 'produksi') {
+            payload = { 
+                ok: parseInt(document.getElementById('pr-ok').value) || 0,
+                os: parseInt(document.getElementById('pr-os').value) || 0,
+                tk: parseInt(document.getElementById('pr-tk').value) || 0,
+                ts: parseInt(document.getElementById('pr-ts').value) || 0
+            };
+            // Validasi Sapi
+            if ((payload.os > 0 || payload.ts > 0) && (db.sembelih.sapi || 0) === 0) return alert("Sapi belum disembelih!");
+            // Validasi Kambing
+            if ((payload.ok > 0 || payload.tk > 0) && (db.sembelih.kambing || 0) === 0) return alert("Kambing belum disembelih!");
+        } 
+        else if (menu === 'distribusi') {
+            payload = { 
+                cabang: document.getElementById('ds-cabang').value, penerima: document.getElementById('ds-penerima').value, 
+                ok: parseInt(document.getElementById('ds-ok').value) || 0, os: parseInt(document.getElementById('ds-os').value) || 0,
+                tk: parseInt(document.getElementById('ds-tk').value) || 0, ts: parseInt(document.getElementById('ds-ts').value) || 0,
+                ks: document.getElementById('ds-ks').value, kps: document.getElementById('ds-kps').value, kis: document.getElementById('ds-kis').value,
+                tgl: new Date().toLocaleString('id-ID') 
+            };
+            if (!payload.cabang) return alert("Pilih cabang!");
+            if (payload.ok > db.produksi.ok || payload.os > db.produksi.os) return alert("Stok Produksi Tidak Mencukupi!");
+        }
+
+        const res = await fetch('/api/save', { 
+            method: 'POST', 
+            headers: {'Content-Type': 'application/json'}, 
+            body: JSON.stringify({ menu, data: payload }) 
+        });
+        
+        const r = await res.json();
+        if (menu === 'distribusi') printSJ(payload); 
+        else alert(r.message);
+        
+        updateDash();
+        resetForm(menu);
+    } catch (e) { alert("Gagal menyimpan data."); }
+}
+
+// --- 5. RENDER TABEL & CETAK ---
+async function renderLap() {
+    const res = await fetch('/api/data'); 
+    const db = await res.json();
+    const tbody = document.getElementById('lap-body-final');
+    if (!tbody) return;
+    tbody.innerHTML = "";
+
+    db.cabang.forEach(minta => {
+        const kirim = db.distribusi.find(d => d.cabang === minta.nama) || { ok: 0, os: 0, tk: 0, ts: 0 };
+        tbody.innerHTML += `
+            <tr>
+                <td class="fw-bold text-start ps-3">${minta.nama}</td>
+                <td>${minta.ok || 0}</td><td>${minta.os || 0}</td><td>${minta.tk || 0}</td><td>${minta.ts || 0}</td>
+                <td class="table-success">${kirim.ok || 0}</td><td class="table-success">${kirim.os || 0}</td>
+                <td class="table-success">${kirim.tk || 0}</td><td class="table-success">${kirim.ts || 0}</td>
+            </tr>`;
+    });
+}
+
+function printSJ(d) {
+    const w = window.open('', '_blank');
+    w.document.write(`<html><body style="font-family:monospace;padding:30px;border:1px solid #000;width:450px;">
+        <center><h3>SURAT JALAN DISTRIBUSI</h3></center><hr>
+        Tujuan: ${d.cabang}<br>Penerima: ${d.penerima}<br>Waktu: ${d.tgl}<hr>
+        OK: ${d.ok}, OS: ${d.os}, TK: ${d.tk}, TS: ${d.ts}<br>
+        SAPI: Kulit:${d.ks}, Kepala:${d.kps}, Kaki:${d.kis}<hr><br>Penerima,<br><br>(............)</body></html>`);
+    w.print(); w.close();
+}
+
+function resetForm(menu) {
+    const forms = {
+        'cabang': ['cb-pj', 'cb-sapi', 'cb-kambing', 'cb-ok', 'cb-os', 'cb-tk', 'cb-ts', 'cb-kps', 'cb-ks', 'cb-kis', 'cb-kpk', 'cb-kk', 'cb-kik'],
+        'penerimaan': ['pn-kirim', 'pn-tolak', 'pn-terima'],
+        'sembelih': ['sm-jumlah'],
+        'produksi': ['pr-ok', 'pr-os', 'pr-tk', 'pr-ts'],
+        'distribusi': ['ds-penerima', 'ds-ok', 'ds-os', 'ds-tk', 'ds-ts', 'ds-ks', 'ds-kps', 'ds-kis']
+    };
+    if(forms[menu]) {
+        forms[menu].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.value = el.tagName === 'INPUT' && el.type === 'number' ? 0 : "";
+        });
+    }
+}
+ async function renderStok() {
+    try {
+        const res = await fetch('/api/data');
+        const db = await res.json();
+
+        // 1. HITUNG STOK HIDUP (Dashboard Atas)
+        const tSapi = db.penerimaan.filter(p => p.hewan === 'sapi').reduce((a, b) => a + Number(b.terima), 0);
+        const tKambing = db.penerimaan.filter(p => p.hewan === 'kambing').reduce((a, b) => a + Number(b.terima), 0);
+        const sSapi = db.sembelih.sapi || 0;
+        const sKambing = db.sembelih.kambing || 0;
+
+        document.getElementById('sisa-sapi').innerText = tSapi - sSapi;
+        document.getElementById('detail-sapi').innerText = `Masuk: ${tSapi} | Sembelih: ${sSapi}`;
+        document.getElementById('sisa-kambing').innerText = tKambing - sKambing;
+        document.getElementById('detail-kambing').innerText = `Masuk: ${tKambing} | Sembelih: ${sKambing}`;
+
+        // 2. LOGIKA TABEL HARIAN (Grouping Tanggal)
+        const tbody = document.getElementById('body-rekapan-harian');
+        tbody.innerHTML = "";
+        
+        const grup = {};
+        db.penerimaan.forEach(p => {
+            // Pastikan p.tgl ada, jika tidak pakai tanggal hari ini
+            const tgl = p.tgl || new Date().toLocaleDateString('id-ID');
+            if (!grup[tgl]) grup[tgl] = { sapi: 0, kambing: 0 };
+            grup[tgl][p.hewan] += Number(p.terima);
+        });
+
+        // Urutkan tanggal terbaru di atas
+        const daftarTgl = Object.keys(grup).sort((a, b) => b.localeCompare(a));
+
+        if (daftarTgl.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-muted">Belum ada data penerimaan hewan.</td></tr>`;
+        } else {
+            daftarTgl.forEach(t => {
+                tbody.innerHTML += `
+                    <tr class="fw-bold">
+                        <td>${t}</td>
+                        <td class="text-danger">${grup[t].sapi} Ekor</td>
+                        <td class="text-primary">${grup[t].kambing} Ekor</td>
+                    </tr>`;
+            });
+        }
+    } catch (err) {
+        console.error("Gagal Render Stok:", err);
+    }
+}
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const content = document.getElementById('main-content');
+    const btn = document.getElementById('toggle-sidebar');
+    const icon = document.getElementById('toggle-icon');
+
+    // Cek apakah elemen ditemukan untuk menghindari error
+    if (sidebar && content && btn) {
+        sidebar.classList.toggle('collapsed');
+        content.classList.toggle('expanded');
+        btn.classList.toggle('collapsed');
+
+        // Ganti Icon
+        if (sidebar.classList.contains('collapsed')) {
+            icon.classList.replace('bi-chevron-left', 'bi-chevron-right');
+        } else {
+            icon.classList.replace('bi-chevron-right', 'bi-chevron-left');
+        }
+    } else {
+        console.error("Elemen sidebar atau main-content tidak ditemukan!");
+    }
+}
+async function exportKeExcel() {
+    try {
+        // 1. Ambil data terbaru dari server
+        const res = await fetch('/api/data');
+        const db = await res.json();
+
+        // 2. Siapkan Workbook (File Excel)
+        const wb = XLSX.utils.book_new();
+
+        // --- SHEET 1: DATA CABANG ---
+        const ws_cabang = XLSX.utils.json_to_sheet(db.cabang);
+        XLSX.utils.book_append_sheet(wb, ws_cabang, "Data Cabang");
+
+        // --- SHEET 2: PENERIMAAN HEWAN ---
+        const ws_terima = XLSX.utils.json_to_sheet(db.penerimaan);
+        XLSX.utils.book_append_sheet(wb, ws_terima, "Penerimaan");
+
+        // --- SHEET 3: DATA SEMBELIH ---
+        // Karena data sembelih bentuknya objek tunggal, kita jadikan array
+        const dataSembelih = [{ 
+            Sapi: db.sembelih.sapi, 
+            Kambing: db.sembelih.kambing,
+            Update: new Date().toLocaleString()
+        }];
+        const ws_sembelih = XLSX.utils.json_to_sheet(dataSembelih);
+        XLSX.utils.book_append_sheet(wb, ws_sembelih, "Penyembelihan");
+
+        // --- SHEET 4: PRODUKSI (BESEK) ---
+        const dataProduksi = [{
+            "Operasional Kecil": db.produksi.ok,
+            "Operasional Sedang": db.produksi.os,
+            "Takmir Kecil": db.produksi.tk,
+            "Takmir Sedang": db.produksi.ts
+        }];
+        const ws_produksi = XLSX.utils.json_to_sheet(dataProduksi);
+        XLSX.utils.book_append_sheet(wb, ws_produksi, "Produksi");
+
+        // --- SHEET 5: DISTRIBUSI ---
+        const ws_distribusi = XLSX.utils.json_to_sheet(db.distribusi);
+        XLSX.utils.book_append_sheet(wb, ws_distribusi, "Distribusi");
+
+        // 3. Generate File & Download
+        const tanggal = new Date().toISOString().split('T')[0];
+        XLSX.writeFile(wb, `Laporan_Sistem_Qurban_${tanggal}.xlsx`);
+
+        alert("Berhasil! Seluruh data telah diexport ke file Excel.");
+    } catch (err) {
+        console.error(err);
+        alert("Gagal export data. Pastikan server aktif.");
+    }
+}
+async function renderLaporanCabang() {
+    try {
+        const res = await fetch('/api/data');
+        const db = await res.json();
+        
+        const tbody = document.getElementById('tabel-konsolidasi-cabang');
+        if (!tbody) return;
+
+        let html = "";
+
+        if (!db.cabang || db.cabang.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11" class="p-4 text-muted">Belum ada data input cabang.</td></tr>';
+            return;
+        }
+
+        db.cabang.forEach(c => {
+            // 1. Data Hewan & Permintaan (dari db.cabang / Menu 2)
+            const rencanaSapi = c.sapi || 0;
+            const rencanaKambing = c.kambing || 0;
+            const mOK = c.ok || 0;
+            const mOS = c.os || 0;
+            const mTK = c.tk || 0;
+            const mTS = c.ts || 0;
+
+            // 2. Data Distribusi (dari db.distribusi / Menu 6)
+            // Mencari semua riwayat kirim untuk cabang ini
+            const riwayatKirim = db.distribusi ? db.distribusi.filter(d => d.cabang === c.nama) : [];
+            const kOK = riwayatKirim.reduce((a, b) => a + Number(b.ok || 0), 0);
+            const kOS = riwayatKirim.reduce((a, b) => a + Number(b.os || 0), 0);
+            const kTK = riwayatKirim.reduce((a, b) => a + Number(b.tk || 0), 0);
+            const kTS = riwayatKirim.reduce((a, b) => a + Number(b.ts || 0), 0);
+
+            html += `
+                <tr>
+                    <td class="text-start fw-bold">${c.nama.toUpperCase()}</td>
+                    <td class="table-primary">${rencanaSapi}</td>
+                    <td class="table-primary">${rencanaKambing}</td>
+                    <td class="table-warning">${mOK}</td>
+                    <td class="table-warning">${mOS}</td>
+                    <td class="table-warning">${mTK}</td>
+                    <td class="table-warning">${mTS}</td>
+                    <td class="table-info">${kOK}</td>
+                    <td class="table-info">${kOS}</td>
+                    <td class="table-info">${kTK}</td>
+                    <td class="table-info">${kTS}</td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = html;
+
+    } catch (err) {
+        console.error("Gagal memuat laporan konsolidasi:", err);
+    }
+}
+
+
+</script>
+</body>
+</html>
